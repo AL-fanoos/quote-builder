@@ -30,67 +30,73 @@ jobs:
           CLIENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
           INPUT_PAYLOAD: ${{ inputs.payload_json }}
         run: |
-          node -e '
-            const fs = require("fs");
-            const raw = process.env.INPUT_PAYLOAD || process.env.CLIENT_PAYLOAD || "{}";
-            const incoming = JSON.parse(raw);
+          node << 'EOF'
+          const fs = require("fs");
+          const raw = (process.env.INPUT_PAYLOAD || process.env.CLIENT_PAYLOAD || "{}").trim() || "{}";
+          let incoming = {};
+          try {
+            incoming = JSON.parse(raw);
+          } catch (e) {
+            console.log("Invalid JSON payload, skipping:", e.message);
+            process.exit(0);
+          }
 
-            const statePath = "data/state.json";
-            fs.mkdirSync("data", { recursive: true });
-            const state = fs.existsSync(statePath)
-              ? JSON.parse(fs.readFileSync(statePath, "utf8"))
-              : { updatedAt: null, catalog: [], quotes: {}, history: [] };
+          const statePath = "data/state.json";
+          fs.mkdirSync("data", { recursive: true });
+          const state = fs.existsSync(statePath)
+            ? JSON.parse(fs.readFileSync(statePath, "utf8"))
+            : { updatedAt: null, catalog: [], quotes: {}, history: [] };
 
-            const eventId = incoming.eventId || `evt-${Date.now()}`;
-            if (state.history.some(h => h.eventId === eventId)) {
-              console.log("Duplicate event skipped:", eventId);
-              process.exit(0);
+          const eventId = incoming.eventId || `evt-${Date.now()}`;
+          if (state.history.some(h => h.eventId === eventId)) {
+            console.log("Duplicate event skipped:", eventId);
+            process.exit(0);
+          }
+
+          for (const item of (incoming.catalogUpserts || [])) {
+            const i = state.catalog.findIndex(x => (item.sku && x.sku === item.sku) || x.name === item.name);
+            const row = {
+              sku: item.sku || `SKU-${Date.now()}`,
+              name: item.name,
+              unit: item.unit || "وحدة",
+              cost: Number(item.cost ?? 0),
+              updatedAt: new Date().toISOString()
+            };
+            if (i >= 0) state.catalog[i] = { ...state.catalog[i], ...row };
+            else state.catalog.push(row);
+          }
+
+          const qNum = incoming.quoteNumber || "DEFAULT";
+          state.quotes[qNum] = state.quotes[qNum] || { quoteNumber: qNum, items: [] };
+          const margin = Number(incoming.defaultMarginPct ?? 20);
+
+          for (const act of (incoming.quoteActions || [])) {
+            const qItems = state.quotes[qNum].items;
+            if (act.action === "remove_item") {
+              state.quotes[qNum].items = qItems.filter(q => q.name !== act.name && (!act.sku || q.sku !== act.sku));
+              continue;
             }
+            const cost = Number(act.cost ?? 0);
+            const price = Number((act.unitPrice ?? cost * (1 + margin / 100)).toFixed(2));
+            const row = {
+              sku: act.sku || "",
+              name: act.name,
+              unit: act.unit || "وحدة",
+              qty: Number(act.qty ?? 1),
+              cost,
+              price
+            };
+            const i = qItems.findIndex(q => (row.sku && q.sku === row.sku) || q.name === row.name);
+            if (i >= 0) qItems[i] = { ...qItems[i], ...row };
+            else qItems.push(row);
+          }
 
-            for (const item of (incoming.catalogUpserts || [])) {
-              const i = state.catalog.findIndex(x => (item.sku && x.sku === item.sku) || x.name === item.name);
-              const row = {
-                sku: item.sku || `SKU-${Date.now()}`,
-                name: item.name,
-                unit: item.unit || "وحدة",
-                cost: Number(item.cost ?? 0),
-                updatedAt: new Date().toISOString()
-              };
-              if (i >= 0) state.catalog[i] = { ...state.catalog[i], ...row };
-              else state.catalog.push(row);
-            }
+          state.updatedAt = new Date().toISOString();
+          state.history.unshift({ eventId, at: state.updatedAt, quoteNumber: qNum });
+          state.history = state.history.slice(0, 200);
 
-            const qNum = incoming.quoteNumber || "DEFAULT";
-            state.quotes[qNum] = state.quotes[qNum] || { quoteNumber: qNum, items: [] };
-            const margin = Number(incoming.defaultMarginPct ?? 20);
-
-            for (const act of (incoming.quoteActions || [])) {
-              const qItems = state.quotes[qNum].items;
-              if (act.action === "remove_item") {
-                state.quotes[qNum].items = qItems.filter(q => q.name !== act.name && (!act.sku || q.sku !== act.sku));
-                continue;
-              }
-              const cost = Number(act.cost ?? 0);
-              const price = Number((act.unitPrice ?? cost * (1 + margin / 100)).toFixed(2));
-              const row = {
-                sku: act.sku || "",
-                name: act.name,
-                unit: act.unit || "وحدة",
-                qty: Number(act.qty ?? 1),
-                cost,
-                price
-              };
-              const i = qItems.findIndex(q => (row.sku && q.sku === row.sku) || q.name === row.name);
-              if (i >= 0) qItems[i] = { ...qItems[i], ...row };
-              else qItems.push(row);
-            }
-
-            state.updatedAt = new Date().toISOString();
-            state.history.unshift({ eventId, at: state.updatedAt, quoteNumber: qNum });
-            state.history = state.history.slice(0, 200);
-
-            fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
-          '
+          fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+          EOF
 
       - name: Commit and push if changed
         run: |
