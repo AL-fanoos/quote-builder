@@ -1245,7 +1245,7 @@
         </div>
         <div class="summary-pill">
           <span>إجمالي البيع (قبل الخصم والضريبة)</span>
-          <strong id="s-totalSale">0.00 $</strong>
+          <strong id="s-totalSale">0.00</strong>
         </div>
         <div class="summary-pill profit" id="s-profit-box">
           <span>الربح الصافي (بعد الخصم)</span>
@@ -4289,7 +4289,7 @@
           <td style="border:1pt solid #8eb3b6; background:${bg}; padding:6pt 5pt; text-align:center; font-size:11pt;">${escapeHtml(item.unit) || "—"}</td>
           <td style="border:1pt solid #8eb3b6; background:${bg}; padding:6pt 5pt; text-align:center; font-size:11pt;">${q}</td>
           <td style="border:1pt solid #8eb3b6; background:${bg}; padding:6pt 5pt; text-align:center; font-size:11pt; white-space:nowrap;">${escapeHtml(formatMoney(p, st.currency))}</td>
-          <td style="border:1pt solid #8eb3b6; background:${bg}; padding:6pt 5pt; text-align:center; font-size:11pt; font-weight:bold; white-space:nowrap;">${escapeHtml(formatMoney(lineTotal, st.currency))}</td>
+          <td style="border:1pt solid #8eb3b6; background:${bg}; padding:6pt 5pt; text-align:center; font-size:11pt; font-weight:bold; white-space:nowrap;">${escapeHtml(formatMoney(lineTotal))}</td>
         </tr>`;
     }).join("");
 
@@ -4435,7 +4435,7 @@
                 <table width="100%" cellspacing="0" cellpadding="0" style="width:100%; border:1.25pt solid #1b6f75; border-collapse:collapse;">
                   <tr>
                     <td style="border:1pt solid #bfd7d9; padding:5pt 8pt; font-size:11pt;">المجموع الفرعي:</td>
-                    <td style="border:1pt solid #bfd7d9; padding:5pt 8pt; font-size:11pt; font-weight:bold; text-align:left; white-space:nowrap;">${escapeHtml(formatMoney(subtotal, st.currency))}</td>
+                    <td style="border:1pt solid #bfd7d9; padding:5pt 8pt; font-size:11pt; font-weight:bold; text-align:left; white-space:nowrap;">${escapeHtml(formatMoney(subtotal))}</td>
                   </tr>
                   ${discountRowHtml}
                   ${taxRowHtml}
@@ -5038,7 +5038,7 @@ const PRESET_YIB_QUOTE = {
 
   function formatMoney(num, curr) {
     const formatted = Number(num || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `${formatted} ${curr}`;
+    return curr ? `${formatted} ${curr}` : formatted;
   }
 
   function escapeHtml(str) {
@@ -5106,7 +5106,7 @@ const PRESET_YIB_QUOTE = {
         <td class="num-col">${escapeHtml(item.unit) || "—"}</td>
         <td class="num-col">${q}</td>
         <td class="num-col">${formatMoney(p, st.currency)}</td>
-        <td class="num-col"><strong>${formatMoney(lineTotal, st.currency)}</strong></td>
+        <td class="num-col"><strong>${formatMoney(lineTotal)}</strong></td>
       `;
       tbody.appendChild(tr);
     });
@@ -5115,7 +5115,7 @@ const PRESET_YIB_QUOTE = {
     const taxAmount = afterDiscount * (st.taxRate / 100);
     const grandTotal = afterDiscount + taxAmount;
 
-    document.getElementById("p-subtotal").textContent = formatMoney(subtotal, st.currency);
+    document.getElementById("p-subtotal").textContent = formatMoney(subtotal);
 
     const discountRow = document.getElementById("p-discount-row");
     if (st.discount > 0) {
@@ -5141,7 +5141,7 @@ const PRESET_YIB_QUOTE = {
     const netProfit = afterDiscount - totalCost;
     const marginPct = totalCost > 0 ? ((netProfit / totalCost) * 100).toFixed(1) : "0.0";
     document.getElementById("s-totalCost").textContent = formatMoney(totalCost, st.currency);
-    document.getElementById("s-totalSale").textContent = formatMoney(subtotal, st.currency);
+    document.getElementById("s-totalSale").textContent = formatMoney(subtotal);
     document.getElementById("s-profit").textContent = formatMoney(netProfit, st.currency);
     document.getElementById("s-marginPct").textContent = `${marginPct}%`;
     const profitBox = document.getElementById("s-profit-box");
