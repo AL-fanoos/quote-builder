@@ -61,6 +61,18 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .toolbar-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 4px;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 9px;
+      background: rgba(0,0,0,0.08);
     }
 
     .btn {
@@ -106,9 +118,9 @@
 
     .card {
       background: var(--card);
-      border-radius: 10px;
-      padding: 16px;
-      margin-bottom: 16px;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 14px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.06);
       border: 1px solid #e2e8f0;
     }
@@ -348,7 +360,7 @@
       background: #fff;
       width: 100%;
       max-width: 980px;
-      max-height: 90vh;
+      max-height: min(90vh, 900px);
       border-radius: 12px;
       display: flex;
       flex-direction: column;
@@ -375,11 +387,42 @@
       padding: 14px 16px;
       overflow-y: auto;
       flex: 1;
+      min-height: 0;
+    }
+
+    .catalog-tabs {
+      display: flex;
+      gap: 8px;
+      margin: -2px 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .catalog-tab {
+      background: #f1f5f9;
+      color: var(--primary-dark);
+      border: 1px solid #cbd5e1;
+    }
+
+    .catalog-tab[aria-selected="true"] {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .catalog-panel[hidden] { display: none; }
+
+    .missing-price-row {
+      background: #fff7ed;
+    }
+
+    .missing-price-row:hover {
+      background: #ffedd5 !important;
     }
 
     .filter-row {
       display: grid;
-      grid-template-columns: 2fr 1.1fr 0.9fr 0.9fr;
+      grid-template-columns: 2fr 1fr 1fr 0.9fr 0.9fr;
       gap: 8px;
       margin-bottom: 10px;
     }
@@ -396,9 +439,7 @@
     }
 
     .pdf-library {
-      margin-top: 18px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
+      margin-top: 0;
     }
 
     .pdf-library h4 {
@@ -420,6 +461,43 @@
 
     @media (max-width: 720px) {
       .pdf-upload-row { grid-template-columns: 1fr; }
+      .modal-overlay { padding: 8px; align-items: flex-end; }
+      .modal-box { max-height: 94vh; border-radius: 12px 12px 8px 8px; }
+      .modal-body { padding: 12px; }
+      .modal-footer { padding: 10px 12px; }
+      .catalog-table-wrap { max-height: 42vh; }
+    }
+
+    .pdf-storage-summary {
+      margin: 10px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-size: 0.82rem;
+    }
+
+    .backup-note {
+      color: var(--muted);
+      font-size: 0.78rem;
+      max-width: 330px;
+    }
+
+    @media (max-width: 600px) {
+      header.app-bar { padding: 10px 12px; align-items: flex-start; }
+      header.app-bar h1 { width: 100%; }
+      .top-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .toolbar-group { display: grid; grid-template-columns: 1fr 1fr; min-width: 0; }
+      .toolbar-group:last-child { grid-column: 1 / -1; }
+      .toolbar-group .btn { padding: 6px 7px; font-size: 0.76rem; }
+      .card { padding: 14px; }
+      .catalog-tabs .btn { flex: 1; }
+      .filter-row { grid-template-columns: 1fr; }
+      .modal-header { padding: 10px 12px; }
+      .modal-header h3 { font-size: 0.9rem; }
+      .modal-footer { align-items: flex-start; }
+      .backup-note { max-width: none; }
     }
 
     table.catalog-table {
@@ -1147,12 +1225,18 @@
 <header class="app-bar">
   <h1>مولّد عروض الأسعار الفنية (BOQ)</h1>
   <div class="top-actions">
-    <button class="btn btn-undo btn-sm" id="btnUndo" onclick="undoLastAction()" disabled title="لا توجد خطوات للتراجع عنها">↶ تراجع</button>
-    <button class="btn btn-outline btn-sm" onclick="openQuotesModal()">العروض المحفوظة (<span id="quotes-count-badge">0</span>)</button>
-    <button class="btn btn-success btn-sm" onclick="openCatalogModal()">قاعدة المواد (<span id="catalog-count-badge">0</span>)</button>
-    <button class="btn btn-outline btn-sm" onclick="resetForm()">مسح وتجديد</button>
-    <button class="btn btn-word btn-sm" onclick="exportToWord()">تصدير Word</button>
-    <button class="btn btn-accent btn-sm" onclick="window.print()">حفظ PDF / طباعة</button>
+    <div class="toolbar-group" role="group" aria-label="تحرير وتراجع">
+      <button class="btn btn-undo btn-sm" id="btnUndo" onclick="undoLastAction()" disabled title="لا توجد خطوات للتراجع عنها">↶ تراجع</button>
+      <button class="btn btn-outline btn-sm" onclick="resetForm()">مسح وتجديد</button>
+    </div>
+    <div class="toolbar-group" role="group" aria-label="قاعدة البيانات والعروض">
+      <button class="btn btn-outline btn-sm" onclick="openQuotesModal()">العروض (<span id="quotes-count-badge">0</span>)</button>
+      <button class="btn btn-success btn-sm" onclick="openCatalogModal()">قاعدة المواد (<span id="catalog-count-badge">0</span>)</button>
+    </div>
+    <div class="toolbar-group" role="group" aria-label="تصدير وطباعة">
+      <button class="btn btn-word btn-sm" onclick="exportToWord()">تصدير Word</button>
+      <button class="btn btn-accent btn-sm" onclick="window.print()">حفظ PDF / طباعة</button>
+    </div>
   </div>
 </header>
 
@@ -1439,106 +1523,120 @@
     </div>
 
     <div class="modal-body">
-      <div class="filter-row">
-        <input type="text" id="catSearch" placeholder="ابحث باسم الصنف، الماركة، أو الكود..." oninput="renderCatalogTable()" />
-        <select id="catCategoryFilter" onchange="renderCatalogTable()">
-          <option value="">كل التصنيفات</option>
-        </select>
-        <select id="catSourceFilter" onchange="renderCatalogTable()">
-          <option value="">كل المصادر</option>
-          <option value="مخزون لدينا">مخزون لدينا</option>
-          <option value="مخزون">مخزون</option>
-          <option value="سوق">سوق</option>
-        </select>
-        <select id="catPriceFilter" onchange="renderCatalogTable()">
-          <option value="">الكل</option>
-          <option value="priced">مسعّر فقط</option>
-          <option value="missing">بدون سعر</option>
-        </select>
+      <div class="catalog-tabs" role="tablist" aria-label="أقسام قاعدة البيانات">
+        <button class="btn catalog-tab" id="catalogMaterialsTab" type="button" role="tab" aria-selected="true" aria-controls="catalogMaterialsPanel" onclick="switchCatalogTab('materials')">المواد والأسعار</button>
+        <button class="btn catalog-tab" id="catalogPdfTab" type="button" role="tab" aria-selected="false" aria-controls="catalogPdfPanel" onclick="switchCatalogTab('pdf')">ملفات PDF</button>
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <button class="btn btn-primary btn-sm" onclick="toggleAddCatalogForm()">+ إضافة مادة جديدة (مخزون أو سوق)</button>
-        <span style="font-size:0.8rem; color:var(--muted);">المعروض: <strong id="catShownCount">0</strong> صنف</span>
-      </div>
+      <section class="catalog-panel" id="catalogMaterialsPanel" role="tabpanel" aria-labelledby="catalogMaterialsTab">
+        <div class="filter-row">
+          <input type="text" id="catSearch" placeholder="ابحث باسم الصنف، الماركة، أو الكود..." oninput="renderCatalogTable()" />
+          <select id="catCategoryFilter" onchange="renderCatalogTable()">
+            <option value="">كل التصنيفات</option>
+          </select>
+          <select id="catSourceFilter" onchange="renderCatalogTable()">
+            <option value="">كل المصادر</option>
+            <option value="مخزون لدينا">مخزون لدينا</option>
+            <option value="مخزون">مخزون</option>
+            <option value="سوق">سوق</option>
+          </select>
+          <select id="catPriceFilter" onchange="renderCatalogTable()">
+            <option value="">كل الأسعار</option>
+            <option value="priced">مسعّر فقط</option>
+            <option value="missing">بدون سعر</option>
+          </select>
+          <select id="catSort" aria-label="ترتيب الأصناف" onchange="renderCatalogTable()">
+            <option value="name">ترتيب حسب الاسم</option>
+            <option value="cost">ترتيب حسب السعر</option>
+            <option value="source">ترتيب حسب المصدر</option>
+          </select>
+        </div>
 
-      <div class="add-item-box" id="addCatalogBox">
-        <div class="grid-4" style="margin-bottom:8px;">
-          <div class="field" style="grid-column: span 2;">
-            <label>اسم المادة والمواصفات الفنية *</label>
-            <input type="text" id="newCatName" placeholder="مثال: إنفرتر هايبرد 5 كيلو واط..." />
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <button class="btn btn-primary btn-sm" onclick="toggleAddCatalogForm()">+ إضافة مادة جديدة (مخزون أو سوق)</button>
+          <span style="font-size:0.8rem; color:var(--muted);">المعروض: <strong id="catShownCount">0</strong> صنف</span>
+        </div>
+
+        <div class="add-item-box" id="addCatalogBox">
+          <div class="grid-4" style="margin-bottom:8px;">
+            <div class="field" style="grid-column: span 2;">
+              <label>اسم المادة والمواصفات الفنية *</label>
+              <input type="text" id="newCatName" placeholder="مثال: إنفرتر هايبرد 5 كيلو واط..." />
+            </div>
+            <div class="field">
+              <label>التصنيف</label>
+              <select id="newCatCategory">
+                <option value="قواطع ومفاتيح حماية">قواطع ومفاتيح حماية</option>
+                <option value="كابلات وأسلاك">كابلات وأسلاك</option>
+                <option value="طبالين وكومباينر بوكس">طبالين وكومباينر بوكس</option>
+                <option value="لجزات وملحقات توصيل">لجزات وملحقات توصيل</option>
+                <option value="تأريض وحماية وسلامة">تأريض وحماية وسلامة</option>
+                <option value="تمديدات وتثبيت">تمديدات وتثبيت</option>
+                <option value="أجهزة وبطاريات الليثيوم">أجهزة وبطاريات الليثيوم</option>
+                <option value="مجموعة خدمية">مجموعة خدمية</option>
+                <option value="بطاريات الليثيوم">بطاريات الليثيوم</option>
+                <option value="الألواح الشمسية">الألواح الشمسية</option>
+                <option value="الإنفرترات">الإنفرترات</option>
+                <option value="المكيفات">المكيفات</option>
+                <option value="قواعد وهياكل">قواعد وهياكل</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>المصدر</label>
+              <select id="newCatSource">
+                <option value="مخزون لدينا">مخزون لدينا</option>
+                <option value="مخزون">مخزون</option>
+                <option value="سوق">سوق</option>
+              </select>
+            </div>
           </div>
-          <div class="field">
-            <label>التصنيف</label>
-            <select id="newCatCategory">
-              <option value="قواطع ومفاتيح حماية">قواطع ومفاتيح حماية</option>
-              <option value="كابلات وأسلاك">كابلات وأسلاك</option>
-              <option value="طبالين وكومباينر بوكس">طبالين وكومباينر بوكس</option>
-              <option value="لجزات وملحقات توصيل">لجزات وملحقات توصيل</option>
-              <option value="تأريض وحماية وسلامة">تأريض وحماية وسلامة</option>
-              <option value="تمديدات وتثبيت">تمديدات وتثبيت</option>
-              <option value="أجهزة وبطاريات الليثيوم">أجهزة وبطاريات الليثيوم</option>
-              <option value="مجموعة خدمية">مجموعة خدمية</option>
-              <option value="بطاريات الليثيوم">بطاريات الليثيوم</option>
-              <option value="الألواح الشمسية">الألواح الشمسية</option>
-              <option value="الإنفرترات">الإنفرترات</option>
-              <option value="المكيفات">المكيفات</option>
-              <option value="قواعد وهياكل">قواعد وهياكل</option>
-              <option value="أخرى">أخرى</option>
-            </select>
+          <div class="grid-4">
+            <div class="field">
+              <label>الوحدة</label>
+              <input type="text" id="newCatUnit" value="حبة" placeholder="حبة، متر، طقم..." />
+            </div>
+            <div class="field">
+              <label>سعر التكلفة (USD)</label>
+              <input type="number" id="newCatCost" min="0" step="0.01" placeholder="0.00" />
+            </div>
+            <div class="field">
+              <label>الكمية المتوفرة</label>
+              <input type="number" id="newCatStock" min="0" step="1" value="1" />
+            </div>
+            <div class="field">
+              <label>الماركة / ملاحظة سعر</label>
+              <input type="text" id="newCatNote" placeholder="مثال: NAS أو سعر اللفة" />
+            </div>
           </div>
-          <div class="field">
-            <label>المصدر</label>
-            <select id="newCatSource">
-              <option value="مخزون لدينا">مخزون لدينا</option>
-          <option value="مخزون">مخزون</option>
-              <option value="سوق">سوق</option>
-            </select>
+          <div style="margin-top:10px; display:flex; gap:8px;">
+            <button class="btn btn-success btn-sm" id="saveCatItemBtn" onclick="saveCatalogItem()">حفظ المادة في القاعدة</button>
+            <button class="btn btn-subtle btn-sm" onclick="cancelEditCatalogItem()">إلغاء</button>
           </div>
         </div>
-        <div class="grid-4">
-          <div class="field">
-            <label>الوحدة</label>
-            <input type="text" id="newCatUnit" value="حبة" placeholder="حبة، متر، طقم..." />
-          </div>
-          <div class="field">
-            <label>سعر التكلفة (USD)</label>
-            <input type="number" id="newCatCost" min="0" step="0.01" placeholder="0.00" />
-          </div>
-          <div class="field">
-            <label>الكمية المتوفرة</label>
-            <input type="number" id="newCatStock" min="0" step="1" value="1" />
-          </div>
-          <div class="field">
-            <label>الماركة / ملاحظة سعر</label>
-            <input type="text" id="newCatNote" placeholder="مثال: NAS أو سعر اللفة" />
-          </div>
-        </div>
-        <div style="margin-top:10px; display:flex; gap:8px;">
-          <button class="btn btn-success btn-sm" id="saveCatItemBtn" onclick="saveCatalogItem()">حفظ المادة في القاعدة</button>
-          <button class="btn btn-subtle btn-sm" onclick="cancelEditCatalogItem()">إلغاء</button>
-        </div>
-      </div>
 
-      <div class="catalog-table-wrap">
-        <table class="catalog-table">
-          <thead>
-            <tr>
-              <th>الصنف والملاحظات</th>
-              <th>التصنيف</th>
-              <th class="num-col">المصدر</th>
-              <th class="num-col">الوحدة</th>
-              <th class="num-col">المتوفر</th>
-              <th class="num-col">التكلفة USD</th>
-              <th class="num-col" style="width:170px;">إجراء</th>
-            </tr>
-          </thead>
-          <tbody id="catalogTableBody"></tbody>
-        </table>
-      </div>
+        <div class="catalog-table-wrap">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th>الصنف والملاحظات</th>
+                <th>التصنيف</th>
+                <th class="num-col">المصدر</th>
+                <th class="num-col">الوحدة</th>
+                <th class="num-col">المتوفر</th>
+                <th class="num-col">التكلفة USD</th>
+                <th class="num-col" style="width:170px;">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTableBody"></tbody>
+          </table>
+        </div>
 
-      <section class="pdf-library" aria-labelledby="pdfLibraryTitle">
+      </section>
+
+      <section class="catalog-panel pdf-library" id="catalogPdfPanel" role="tabpanel" aria-labelledby="catalogPdfTab" hidden>
         <h4 id="pdfLibraryTitle">مكتبة ملفات PDF</h4>
+        <p class="backup-note">ملفات PDF محفوظة محلياً في IndexedDB داخل هذا المتصفح، ولا يشملها ملف JSON الاحتياطي للمواد.</p>
         <div class="pdf-upload-row">
           <div class="field">
             <label for="pdfCustomLabel">المسمى المخصص *</label>
@@ -1550,6 +1648,10 @@
           </div>
           <button class="btn btn-primary btn-sm" type="button" onclick="uploadPdfDocument()">رفع وحفظ الملف</button>
         </div>
+        <div class="filter-row" style="grid-template-columns:1fr; margin-top:12px; margin-bottom:0;">
+          <input type="search" id="pdfSearch" placeholder="ابحث بالمسمى أو اسم الملف الأصلي..." oninput="renderPdfDocuments()" />
+        </div>
+        <div class="pdf-storage-summary" id="pdfStorageSummary" aria-live="polite">إجمالي حجم الملفات المحفوظة: جارٍ الحساب...</div>
         <div class="catalog-table-wrap pdf-table-wrap">
           <table class="catalog-table">
             <thead>
@@ -1573,12 +1675,12 @@
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
         <button class="btn btn-outline btn-xs" onclick="exportCatalogJson()">تصدير القاعدة (JSON)</button>
         <label class="btn btn-outline btn-xs" style="cursor:pointer;">
-          استيراد JSON
+          استيراد نسخة JSON للمواد
           <input type="file" accept=".json" style="display:none;" onchange="importCatalogJson(event)" />
         </label>
         <button class="btn btn-danger btn-xs" onclick="resetCatalogToDefault()">استعادة القاعدة الأصلية (253 صنف)</button>
       </div>
-      <span style="color:var(--muted);">يتم إضافة المادة بسعر التكلفة × (1 + هامش الربح الافتراضي).</span>
+      <span class="backup-note">النسخة الاحتياطية تشمل المواد فقط؛ ملفات PDF تبقى محلية في المتصفح. تُضاف المادة إلى العرض بسعر التكلفة × هامش الربح.</span>
     </div>
   </div>
 </div>
@@ -4197,6 +4299,7 @@
   let activeQuoteId = null;
   let termsLibrary = [];
   let pdfDatabasePromise = null;
+  let pdfDocumentsCache = [];
 
   let items = [
     { desc: "", unit: "حبة", qty: 1, cost: 0, price: 0, note: "", source: "حر" }
@@ -5214,8 +5317,17 @@ const PRESET_YIB_QUOTE = {
   // ===== إدارة نافذة قاعدة البيانات =====
   function openCatalogModal() {
     document.getElementById("catalogModal").classList.add("open");
+    switchCatalogTab("materials");
     renderCatalogTable();
     loadPdfDocuments();
+  }
+
+  function switchCatalogTab(tab) {
+    const showMaterials = tab !== "pdf";
+    document.getElementById("catalogMaterialsPanel").hidden = !showMaterials;
+    document.getElementById("catalogPdfPanel").hidden = showMaterials;
+    document.getElementById("catalogMaterialsTab").setAttribute("aria-selected", String(showMaterials));
+    document.getElementById("catalogPdfTab").setAttribute("aria-selected", String(!showMaterials));
   }
 
   function closeCatalogModal() {
@@ -5228,6 +5340,7 @@ const PRESET_YIB_QUOTE = {
     const cat = document.getElementById("catCategoryFilter").value;
     const src = document.getElementById("catSourceFilter").value;
     const pr = document.getElementById("catPriceFilter").value;
+    const sortBy = document.getElementById("catSort").value;
 
     const filtered = catalog.filter(item => {
       if (cat && item.category !== cat) return false;
@@ -5239,6 +5352,18 @@ const PRESET_YIB_QUOTE = {
         if (!hay.includes(q)) return false;
       }
       return true;
+    });
+    filtered.sort((a, b) => {
+      if (sortBy === "cost") {
+        const aMissing = a.cost === null || a.cost === undefined;
+        const bMissing = b.cost === null || b.cost === undefined;
+        if (aMissing !== bMissing) return aMissing ? 1 : -1;
+        if (!aMissing && Number(a.cost) !== Number(b.cost)) return Number(a.cost) - Number(b.cost);
+      } else if (sortBy === "source") {
+        const sourceOrder = String(a.source || "").localeCompare(String(b.source || ""), "ar");
+        if (sourceOrder) return sourceOrder;
+      }
+      return String(a.name || "").localeCompare(String(b.name || ""), "ar");
     });
 
     document.getElementById("catShownCount").textContent = filtered.length;
@@ -5254,6 +5379,7 @@ const PRESET_YIB_QUOTE = {
       const hasCost = item.cost !== null && item.cost !== undefined;
       const isRollNote = item.note && item.note.includes("لفه");
       const tr = document.createElement("tr");
+      if (!hasCost) tr.classList.add("missing-price-row");
       tr.innerHTML = `
         <td>
           <strong>${escapeHtml(item.name)}</strong>
@@ -5372,49 +5498,63 @@ const PRESET_YIB_QUOTE = {
     if (!tbody) return;
     tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">جارٍ تحميل الملفات...</td></tr>`;
     try {
-      const documents = await getPdfDocuments();
-      tbody.innerHTML = "";
-      if (documents.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد ملفات PDF محفوظة.</td></tr>`;
-        return;
-      }
-      documents.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
-      documents.forEach(documentRecord => {
-        const row = document.createElement("tr");
-        const values = [
-          documentRecord.label,
-          documentRecord.originalName,
-          formatFileSize(documentRecord.size),
-          new Date(documentRecord.addedAt).toLocaleString("ar")
-        ];
-        values.forEach(value => {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          row.appendChild(cell);
-        });
-        const actions = document.createElement("td");
-        actions.className = "num-col";
-        actions.style.whiteSpace = "nowrap";
-        [
-          ["فتح", "btn btn-outline btn-xs", () => openPdfDocument(documentRecord)],
-          ["تعديل المسمى", "btn btn-primary btn-xs", () => renamePdfDocument(documentRecord)],
-          ["حذف", "btn btn-danger btn-xs", () => removePdfDocument(documentRecord)]
-        ].forEach(([label, className, action]) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = className;
-          button.textContent = label;
-          button.addEventListener("click", action);
-          actions.appendChild(button);
-        });
-        row.appendChild(actions);
-        tbody.appendChild(row);
-      });
+      pdfDocumentsCache = await getPdfDocuments();
+      renderPdfDocuments();
     } catch (error) {
       console.error("PDF library error:", error);
+      document.getElementById("pdfStorageSummary").textContent = "تعذر حساب حجم ملفات PDF المحفوظة.";
       tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#b91c1c;">تعذر تحميل ملفات PDF.</td></tr>`;
       showToast("تعذر تحميل مكتبة PDF.");
     }
+  }
+
+  function renderPdfDocuments() {
+    const tbody = document.getElementById("pdfFilesTableBody");
+    const summary = document.getElementById("pdfStorageSummary");
+    if (!tbody || !summary) return;
+    const totalBytes = pdfDocumentsCache.reduce((total, record) => total + (Number(record.size) || 0), 0);
+    summary.textContent = `إجمالي حجم الملفات المحفوظة (${pdfDocumentsCache.length}): ${formatFileSize(totalBytes)}`;
+    const query = document.getElementById("pdfSearch").value.trim().toLocaleLowerCase();
+    const documents = pdfDocumentsCache
+      .filter(record => !query || `${record.label || ""} ${record.originalName || ""}`.toLocaleLowerCase().includes(query))
+      .sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
+    tbody.innerHTML = "";
+    if (documents.length === 0) {
+      const message = pdfDocumentsCache.length ? "لا توجد ملفات مطابقة للبحث." : "لا توجد ملفات PDF محفوظة.";
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">${message}</td></tr>`;
+      return;
+    }
+    documents.forEach(documentRecord => {
+      const row = document.createElement("tr");
+      const values = [
+        documentRecord.label,
+        documentRecord.originalName,
+        formatFileSize(documentRecord.size),
+        new Date(documentRecord.addedAt).toLocaleString("ar")
+      ];
+      values.forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      const actions = document.createElement("td");
+      actions.className = "num-col";
+      actions.style.whiteSpace = "nowrap";
+      [
+        ["فتح", "btn btn-outline btn-xs", () => openPdfDocument(documentRecord)],
+        ["تعديل المسمى", "btn btn-primary btn-xs", () => renamePdfDocument(documentRecord)],
+        ["حذف", "btn btn-danger btn-xs", () => removePdfDocument(documentRecord)]
+      ].forEach(([label, className, action]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = className;
+        button.textContent = label;
+        button.addEventListener("click", action);
+        actions.appendChild(button);
+      });
+      row.appendChild(actions);
+      tbody.appendChild(row);
+    });
   }
 
   async function uploadPdfDocument() {
@@ -5592,8 +5732,10 @@ const PRESET_YIB_QUOTE = {
     reader.onload = function(e) {
       try {
         const parsed = JSON.parse(e.target.result);
-        if (!Array.isArray(parsed)) throw new Error("Invalid format");
-        if (confirm(`تم قراءة ${parsed.length} صنف. هل تريد استبدال القاعدة الحالية بها؟`)) {
+        if (!Array.isArray(parsed) || parsed.some(item => !item || typeof item !== "object" || typeof item.id !== "string" || typeof item.name !== "string")) {
+          throw new Error("Invalid catalog backup");
+        }
+        if (confirm(`تمت قراءة ${parsed.length} صنفاً. سيستبدل ذلك قاعدة المواد الحالية فقط؛ ملفات PDF المحلية لن تتغير. هل تريد المتابعة؟`)) {
           catalog = parsed;
           saveCatalog();
           renderCatalogTable();
