@@ -395,6 +395,33 @@
       overflow-y: auto;
     }
 
+    .pdf-library {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pdf-library h4 {
+      margin: 0 0 10px;
+      color: var(--primary-dark);
+    }
+
+    .pdf-upload-row {
+      display: grid;
+      grid-template-columns: minmax(160px, 1fr) minmax(220px, 1.5fr) auto;
+      align-items: end;
+      gap: 8px;
+    }
+
+    .pdf-table-wrap {
+      margin-top: 10px;
+      max-height: 32vh;
+    }
+
+    @media (max-width: 720px) {
+      .pdf-upload-row { grid-template-columns: 1fr; }
+    }
+
     table.catalog-table {
       width: 100%;
       border-collapse: collapse;
@@ -1382,8 +1409,7 @@
 
       <div class="doc-signatures">
         <div>
-        إدارة المبيعات/
-      م.حسين الأثوري
+          إدارة المبيعات/م.حسين الأثوري
           <div class="sig-line">الختم والتوقيع المعتمد</div>
         </div>
         <div>
@@ -1510,6 +1536,37 @@
           <tbody id="catalogTableBody"></tbody>
         </table>
       </div>
+
+      <section class="pdf-library" aria-labelledby="pdfLibraryTitle">
+        <h4 id="pdfLibraryTitle">مكتبة ملفات PDF</h4>
+        <div class="pdf-upload-row">
+          <div class="field">
+            <label for="pdfCustomLabel">المسمى المخصص *</label>
+            <input type="text" id="pdfCustomLabel" placeholder="مثال: كتالوج الألواح الشمسية" />
+          </div>
+          <div class="field">
+            <label for="pdfFileInput">ملف PDF *</label>
+            <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" />
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" onclick="uploadPdfDocument()">رفع وحفظ الملف</button>
+        </div>
+        <div class="catalog-table-wrap pdf-table-wrap">
+          <table class="catalog-table">
+            <thead>
+              <tr>
+                <th>المسمى</th>
+                <th>اسم الملف الأصلي</th>
+                <th class="num-col">الحجم</th>
+                <th>تاريخ الإضافة</th>
+                <th class="num-col">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="pdfFilesTableBody">
+              <tr><td colspan="5" style="text-align:center; color:var(--muted);">جارٍ تحميل الملفات...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
 
     <div class="modal-footer">
@@ -4130,12 +4187,16 @@
   const STORAGE_CATALOG_KEY = "tech_quote_catalog_v2";
   const STORAGE_ARCHIVE_KEY = "tech_quote_archive_v1";
   const STORAGE_TERMS_KEY = "tech_quote_terms_lib_v1";
+  const PDF_DB_NAME = "quote_builder_pdf_library";
+  const PDF_DB_VERSION = 1;
+  const PDF_STORE_NAME = "documents";
 
   let catalog = [];
   let editingCatalogId = null;
   let savedQuotes = [];
   let activeQuoteId = null;
   let termsLibrary = [];
+  let pdfDatabasePromise = null;
 
   let items = [
     { desc: "", unit: "حبة", qty: 1, cost: 0, price: 0, note: "", source: "حر" }
@@ -4463,7 +4524,7 @@
           <table width="100%" cellspacing="0" cellpadding="0" style="width:100%; margin-top:14pt; margin-bottom:14pt;">
             <tr>
               <td width="50%" style="text-align:center; padding:0 16pt; font-size:11pt; font-weight:bold; color:#124e52;">
-                ${escapeHtml(senderName)}
+                إدارة المبيعات/م.حسين الأثوري
                 <br/><br/><br/>
                 <div style="border-top:1pt dashed #64748b; padding-top:4pt; font-size:8.5pt; font-weight:normal; color:#475569;">الختم والتوقيع المعتمد</div>
               </td>
@@ -5154,6 +5215,7 @@ const PRESET_YIB_QUOTE = {
   function openCatalogModal() {
     document.getElementById("catalogModal").classList.add("open");
     renderCatalogTable();
+    loadPdfDocuments();
   }
 
   function closeCatalogModal() {
@@ -5212,6 +5274,233 @@ const PRESET_YIB_QUOTE = {
       `;
       tbody.appendChild(tr);
     });
+  }
+
+  // ===== إدارة مكتبة ملفات PDF في IndexedDB =====
+  function openPdfDatabase() {
+    if (!window.indexedDB) {
+      return Promise.reject(new Error("المتصفح لا يدعم قاعدة بيانات IndexedDB."));
+    }
+    if (!pdfDatabasePromise) {
+      pdfDatabasePromise = new Promise((resolve, reject) => {
+        const request = window.indexedDB.open(PDF_DB_NAME, PDF_DB_VERSION);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(PDF_STORE_NAME)) {
+            db.createObjectStore(PDF_STORE_NAME, { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => {
+          const db = request.result;
+          db.onversionchange = () => db.close();
+          resolve(db);
+        };
+        request.onerror = () => reject(request.error || new Error("تعذر فتح قاعدة ملفات PDF."));
+        request.onblocked = () => reject(new Error("قاعدة ملفات PDF مشغولة في نافذة أخرى."));
+      }).catch(error => {
+        pdfDatabasePromise = null;
+        throw error;
+      });
+    }
+    return pdfDatabasePromise;
+  }
+
+  function getPdfDocuments() {
+    return openPdfDatabase().then(db => new Promise((resolve, reject) => {
+      const transaction = db.transaction(PDF_STORE_NAME, "readonly");
+      const request = transaction.objectStore(PDF_STORE_NAME).getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error || new Error("تعذر قراءة ملفات PDF."));
+      transaction.onabort = () => reject(transaction.error || new Error("تم إلغاء قراءة ملفات PDF."));
+    }));
+  }
+
+  function savePdfDocument(documentRecord) {
+    return openPdfDatabase().then(db => new Promise((resolve, reject) => {
+      const transaction = db.transaction(PDF_STORE_NAME, "readwrite");
+      transaction.objectStore(PDF_STORE_NAME).add(documentRecord);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("تعذر حفظ ملف PDF."));
+      transaction.onabort = () => reject(transaction.error || new Error("تم إلغاء حفظ ملف PDF."));
+    }));
+  }
+
+  function updatePdfDocumentLabel(id, label) {
+    return openPdfDatabase().then(db => new Promise((resolve, reject) => {
+      const transaction = db.transaction(PDF_STORE_NAME, "readwrite");
+      const store = transaction.objectStore(PDF_STORE_NAME);
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (!request.result) {
+          transaction.abort();
+          return;
+        }
+        request.result.label = label;
+        store.put(request.result);
+      };
+      request.onerror = () => reject(request.error || new Error("تعذر العثور على ملف PDF."));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("تعذر تعديل مسمى ملف PDF."));
+      transaction.onabort = () => reject(transaction.error || new Error("تم إلغاء تعديل ملف PDF."));
+    }));
+  }
+
+  function deletePdfDocument(id) {
+    return openPdfDatabase().then(db => new Promise((resolve, reject) => {
+      const transaction = db.transaction(PDF_STORE_NAME, "readwrite");
+      transaction.objectStore(PDF_STORE_NAME).delete(id);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("تعذر حذف ملف PDF."));
+      transaction.onabort = () => reject(transaction.error || new Error("تم إلغاء حذف ملف PDF."));
+    }));
+  }
+
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return `${bytes} بايت`;
+    const units = ["KB", "MB", "GB"];
+    let size = bytes / 1024;
+    let unitIndex = 0;
+    while (size >= 1024 && unitIndex < units.length - 1) {
+      size /= 1024;
+      unitIndex++;
+    }
+    return `${size.toLocaleString("en-US", { maximumFractionDigits: 1 })} ${units[unitIndex]}`;
+  }
+
+  async function loadPdfDocuments() {
+    const tbody = document.getElementById("pdfFilesTableBody");
+    if (!tbody) return;
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">جارٍ تحميل الملفات...</td></tr>`;
+    try {
+      const documents = await getPdfDocuments();
+      tbody.innerHTML = "";
+      if (documents.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">لا توجد ملفات PDF محفوظة.</td></tr>`;
+        return;
+      }
+      documents.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
+      documents.forEach(documentRecord => {
+        const row = document.createElement("tr");
+        const values = [
+          documentRecord.label,
+          documentRecord.originalName,
+          formatFileSize(documentRecord.size),
+          new Date(documentRecord.addedAt).toLocaleString("ar")
+        ];
+        values.forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        const actions = document.createElement("td");
+        actions.className = "num-col";
+        actions.style.whiteSpace = "nowrap";
+        [
+          ["فتح", "btn btn-outline btn-xs", () => openPdfDocument(documentRecord)],
+          ["تعديل المسمى", "btn btn-primary btn-xs", () => renamePdfDocument(documentRecord)],
+          ["حذف", "btn btn-danger btn-xs", () => removePdfDocument(documentRecord)]
+        ].forEach(([label, className, action]) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = className;
+          button.textContent = label;
+          button.addEventListener("click", action);
+          actions.appendChild(button);
+        });
+        row.appendChild(actions);
+        tbody.appendChild(row);
+      });
+    } catch (error) {
+      console.error("PDF library error:", error);
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#b91c1c;">تعذر تحميل ملفات PDF.</td></tr>`;
+      showToast("تعذر تحميل مكتبة PDF.");
+    }
+  }
+
+  async function uploadPdfDocument() {
+    const labelInput = document.getElementById("pdfCustomLabel");
+    const fileInput = document.getElementById("pdfFileInput");
+    const label = labelInput.value.trim();
+    const file = fileInput.files[0];
+    if (!label) {
+      showToast("يرجى إدخال مسمى مخصص للملف.");
+      labelInput.focus();
+      return;
+    }
+    if (!file) {
+      showToast("يرجى اختيار ملف PDF.");
+      fileInput.focus();
+      return;
+    }
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      showToast("الملف المحدد ليس ملف PDF.");
+      return;
+    }
+    const documentRecord = {
+      id: `PDF-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      label,
+      originalName: file.name,
+      size: file.size,
+      addedAt: new Date().toISOString(),
+      blob: file
+    };
+    try {
+      await savePdfDocument(documentRecord);
+      labelInput.value = "";
+      fileInput.value = "";
+      await loadPdfDocuments();
+      showToast("تم حفظ ملف PDF بنجاح.");
+    } catch (error) {
+      console.error("PDF upload error:", error);
+      showToast("تعذر حفظ الملف. تحقق من مساحة التخزين المتاحة.");
+    }
+  }
+
+  function openPdfDocument(documentRecord) {
+    const previewWindow = window.open("", "_blank");
+    if (!previewWindow) {
+      showToast("يرجى السماح بالنوافذ المنبثقة لفتح ملف PDF.");
+      return;
+    }
+    previewWindow.opener = null;
+    try {
+      const url = URL.createObjectURL(documentRecord.blob);
+      previewWindow.location.href = url;
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      previewWindow.close();
+      console.error("PDF open error:", error);
+      showToast("تعذر فتح ملف PDF.");
+    }
+  }
+
+  async function renamePdfDocument(documentRecord) {
+    const label = prompt("أدخل المسمى الجديد لملف PDF:", documentRecord.label);
+    if (label === null) return;
+    if (!label.trim()) {
+      showToast("لا يمكن أن يكون مسمى الملف فارغاً.");
+      return;
+    }
+    try {
+      await updatePdfDocumentLabel(documentRecord.id, label.trim());
+      await loadPdfDocuments();
+      showToast("تم تعديل مسمى ملف PDF.");
+    } catch (error) {
+      console.error("PDF rename error:", error);
+      showToast("تعذر تعديل مسمى ملف PDF.");
+    }
+  }
+
+  async function removePdfDocument(documentRecord) {
+    if (!confirm(`هل تريد حذف ملف PDF «${documentRecord.label}»؟`)) return;
+    try {
+      await deletePdfDocument(documentRecord.id);
+      await loadPdfDocuments();
+      showToast("تم حذف ملف PDF.");
+    } catch (error) {
+      console.error("PDF delete error:", error);
+      showToast("تعذر حذف ملف PDF.");
+    }
   }
 
   function toggleAddCatalogForm() {
